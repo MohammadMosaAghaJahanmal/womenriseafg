@@ -83,10 +83,11 @@ test('account transport uses the configured origin and keeps HTTP tokens separat
   const password = 'isolated-transport-passphrase';
   const passwordHash = await hashPassword(password);
   const user = { id: 'transport-fixture', login: 'admin-fixture', roles: ['admin'], permissions: ['admin:access'] };
+  const timestamp = new Date(0);
   const sessions = new Map<string, IdentitySession>();
   const store = {
     ...createIdentityStore(db),
-    findCredentials: async () => ({ ...user, active: true, passwordHash }),
+    findCredentials: async () => ({ ...user, active: true, passwordHash, createdAt: timestamp, updatedAt: timestamp }),
     createSession: async (_id: string, session: { tokenHash: string }, _passwordHash: string, adminScope: boolean) => {
       sessions.set(session.tokenHash, { ...user, adminScope });
       return user;

@@ -1,0 +1,123 @@
+name: CI and cPanel release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cpanel-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify-release:
+    name: Verify release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: womenriseafg_test_ci
+          MYSQL_USER: wra_ci
+          MYSQL_PASSWORD: wra-ci-disposable
+          MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+        ports:
+          - '127.0.0.1:43306:3306'
+        options: >-
+          --health-cmd="mysqladmin ping --protocol=tcp --host=127.0.0.1 --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: '43306'
+      DB_NAME: womenriseafg_test_ci
+      DB_USER: wra_ci
+      DB_PASSWORD: wra-ci-disposable
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install locked dependencies
+        run: |
+          npm install --global npm@11.21.3 --no-audit --no-fund
+          npm ci --include=dev --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check types
+        run: npm run typecheck
+
+      - name: Run tests with MySQL
+        env:
+          WOMENRISEAFG_IDENTITY_TEST: '1'
+        run: npm test
+
+      - name: Build cPanel release
+        run: |
+          mkdir "$RUNNER_TEMP/wra-release"
+          npm run package:deployment -- "$RUNNER_TEMP/wra-release/womenriseafg-cpanel-ready.zip"
+          cd "$RUNNER_TEMP/wra-release"
+          sha256sum womenriseafg-cpanel-ready.zip > SHA256SUMS
+
+      - name: Verify the packaged application
+        env:
+          NODE_ENV: production
+          HOST: 127.0.0.1
+          PORT: '43573'
+          AUTH_REQUIRE_HTTPS: 'false'
+          AUTH_PUBLIC_ORIGIN: http://127.0.0.1:43573
+        run: |
+          cd "$RUNNER_TEMP/wra-release"
+          sha256sum --check SHA256SUMS
+          unzip -q womenriseafg-cpanel-ready.zip -d "$RUNNER_TEMP/wra-smoke"
+          cd "$RUNNER_TEMP/wra-smoke"
+          npm ci --omit=dev --no-audit --no-fund
+          npm run db:migrate
+
+          app_log="$RUNNER_TEMP/wra-app.log"
+          node app.js > "$app_log" 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true; wait "$app_pid" 2>/dev/null || true' EXIT
+
+          if ! curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-connrefused --max-time 5 \
+            "$AUTH_PUBLIC_ORIGIN/api/v1/ready" | jq -e '.status == "ready"'; then
+            cat "$app_log"
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 5 "$AUTH_PUBLIC_ORIGIN/" --output /dev/null
+          curl --fail --silent --show-error --max-time 5 "$AUTH_PUBLIC_ORIGIN/sw.js" --output /dev/null
+          curl --fail --silent --show-error --max-time 5 "$AUTH_PUBLIC_ORIGIN/api/v1/auth/session" |
+            jq -e 'has("user") and .user == null'
+
+      - name: Upload verified cPanel release
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: womenriseafg-cpanel-${{ github.sha }}
+          path: ${{ runner.temp }}/wra-release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30

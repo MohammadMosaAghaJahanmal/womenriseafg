@@ -46,6 +46,8 @@ Run `npm run build` from the root to compile the client to `client/dist/` and th
 
 The production entry, `app.js`, selects production mode and serves the built client and API from one origin. Build a precompiled ZIP for the cPanel Node.js Selector with `npm run package:deployment -- /absolute/private/path/womenriseafg-cpanel-ready.zip`. For shell-based installation, use a `.tar.gz` target. The [deployment runbook](docs/DEPLOYMENT.md) covers both installation paths, proxy setup, database initialization, backups, and rollback.
 
+GitHub Actions checks pull requests and prepares a tested cPanel ZIP on successful `main` runs. Download the release from the workflow's Artifacts section and follow the [GitHub release instructions](docs/DEPLOYMENT.md#download-a-tested-release-from-github).
+
 ## Prepare the application database
 
 1. Set the environment for the intended database. Use a dedicated runtime account with SELECT, INSERT, UPDATE and DELETE on the application tables, including books and translations. For the explicit migration, use an account that also has CREATE, ALTER, INDEX and REFERENCES on this schema. The application was tested with MySQL 8.0.31 and needs a server that enforces CHECK constraints.
