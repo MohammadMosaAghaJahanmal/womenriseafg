@@ -28,9 +28,17 @@ Use the [privacy operations guide](PRIVACY-OPERATIONS.md) to record retention de
 
 ## Prepare and install the release
 
+### Download a tested release from GitHub
+
+The **CI and cPanel release** workflow checks pull requests to `main` and runs on pushes to `main`. It uses Node 24 and a disposable MySQL 8.0 service. After lint, type checks and tests, it builds a cPanel ZIP, extracts it, installs runtime dependencies, runs migrations and checks startup and readiness. Production credentials, media and databases stay on the host.
+
+1. Open **Actions → CI and cPanel release** and select a successful `main` run for the commit you want. You can also select **Run workflow** and choose `main` to rebuild the package. Download the `womenriseafg-cpanel-<commit>` artifact within 30 days. [WomenRiseAFG GitHub Actions](https://github.com/MohammadMosaAghaJahanmal/womenriseafg/actions/workflows/ci-cpanel.yml)
+2. Extract the download once on your computer. It contains `womenriseafg-cpanel-ready.zip` and `SHA256SUMS`. Verify the ZIP with `sha256sum --check SHA256SUMS` or compare the digest reported by PowerShell's `Get-FileHash womenriseafg-cpanel-ready.zip` with the saved digest.
+3. Use the inner ZIP with the cPanel installation steps below. For an existing site, follow [Upgrade and rollback](#upgrade-and-rollback) before switching releases.
+
 ### CloudLinux Node.js Selector without Terminal
 
-Build a precompiled ZIP on the development machine. The ZIP contains one root npm package with the server runtime dependencies and a matching lockfile.
+Use the verified ZIP from GitHub or build one on the development machine. The ZIP contains one root npm package with the server runtime dependencies and a matching lockfile.
 
 ```bash
 npm ci
