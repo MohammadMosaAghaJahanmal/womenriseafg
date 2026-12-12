@@ -70,7 +70,10 @@ export async function migrateCurriculumAuthoring(db: Sequelize) {
           }
         }
         if (current.constraints.has('lesson_kind_valid')) {
-          await db.query('ALTER TABLE lessons DROP CHECK lesson_kind_valid', { transaction });
+          const [server] = await db.query<{ serverVersion: string }>('SELECT VERSION() AS serverVersion',
+            { type: QueryTypes.SELECT, transaction });
+          const dropCheck = /mariadb/i.test(server?.serverVersion ?? '') ? 'DROP CONSTRAINT' : 'DROP CHECK';
+          await db.query(`ALTER TABLE lessons ${dropCheck} lesson_kind_valid`, { transaction });
         }
       }
       const next = await inspect(db, transaction);

@@ -6,7 +6,7 @@ import type { IdentitySession, IdentityStore } from '../../identity/store';
 import { ApiError } from '../../middleware/errors';
 import { validateInput } from '../../middleware/validation';
 import { requireOriginAndJson, requireSecureTransport, requireWriteOrigin } from '../auth/request';
-import { loadIdentity, requirePermission, sessionCookie } from '../auth/session';
+import { loadIdentity, requirePermission } from '../auth/session';
 import {
   MediaError, mediaManagePermission, mediaPublishPermission,
   type MediaKind, type MediaLink, type MediaListOptions, type MediaMetadata, type MediaStatus, type StoredFile,
@@ -114,7 +114,7 @@ export function createMediaRoutes(store: MediaStore, files: ReturnType<typeof cr
 
   router.get('/media/:id/file', validateId, validateDownload, deliver(true));
 
-  admin.use(secure, loadIdentity(identity, sessionCookie(options.production).name),
+  admin.use(secure, loadIdentity(identity, options.production),
     requirePermission(administrationPermission), requirePermission(mediaManagePermission));
   admin.get('/', validateInput('query', listQuery), async (_request, response) => {
     response.json(await store.list(response.locals.validated.query as MediaListOptions));

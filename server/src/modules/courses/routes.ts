@@ -5,7 +5,7 @@ import type { IdentitySession, IdentityStore } from '../../identity/store';
 import { ApiError } from '../../middleware/errors';
 import { validateInput } from '../../middleware/validation';
 import { requireOriginAndJson, requireSecureTransport } from '../auth/request';
-import { loadIdentity, requirePermission, sessionCookie } from '../auth/session';
+import { loadIdentity, requirePermission } from '../auth/session';
 import type { MediaAsset, MediaListOptions } from '../media/contract';
 import type { MediaStore } from '../media/store';
 import {
@@ -131,7 +131,7 @@ export function createCourseRoutes(store: CourseStore, media: MediaStore, identi
     });
   });
 
-  admin.use(secure, loadIdentity(identity, sessionCookie(options.production).name),
+  admin.use(secure, loadIdentity(identity, options.production),
     requirePermission(administrationPermission), requirePermission(courseManagePermission));
   admin.get('/', validateInput('query', adminQuery), async (_request, response) => {
     response.json(await store.list(response.locals.validated.query as CourseListOptions));

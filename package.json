@@ -12,11 +12,13 @@
     "server"
   ],
   "overrides": {
+    "eslint": {
+      "cross-spawn": "7.1.2"
+    },
+    "glob": "14.0.9",
+    "minimatch@11": "11.0.12",
     "sequelize": {
       "uuid": "11.1.1"
-    },
-    "workbox-build": {
-      "glob": "14.0.4"
     }
   },
   "scripts": {
@@ -27,10 +29,12 @@
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm test --workspace @womenriseafg/server",
     "build": "npm run build --workspaces",
+    "deploy:prepare": "npm ci --include=dev && npm run build && npm run db:migrate",
     "package:deployment": "node scripts/package-deployment.mjs",
     "start": "node app.js",
     "db:migrate": "node server/dist/identity/cli.js migrate",
     "auth:bootstrap": "node server/dist/identity/cli.js bootstrap",
+    "auth:bootstrap:cpanel": "node server/dist/identity/cli.js bootstrap-cpanel",
     "auth:recover": "node server/dist/identity/cli.js recover",
     "auth:purge-sessions": "node server/dist/identity/cli.js purge-sessions"
   },

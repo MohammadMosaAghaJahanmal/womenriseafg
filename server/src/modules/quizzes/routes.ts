@@ -7,7 +7,7 @@ import { ApiError } from '../../middleware/errors';
 import { validateInput } from '../../middleware/validation';
 import { requireOriginAndJson, requireSecureTransport } from '../auth/request';
 import { publicProvenance } from '../courses/provenance';
-import { loadIdentity, requirePermission, sessionCookie } from '../auth/session';
+import { loadIdentity, requirePermission } from '../auth/session';
 import type { EducationStatus } from '../education/contract';
 import {
   QuizError, quizManagePermission, quizPublishPermission, type QuestionInput, type QuestionListOptions,
@@ -96,7 +96,7 @@ export function createQuizRoutes(store: QuizStore, identity: IdentityStore, opti
       response.json(result);
     });
 
-  admin.use(secure, loadIdentity(identity, sessionCookie(options.production).name),
+  admin.use(secure, loadIdentity(identity, options.production),
     requirePermission(administrationPermission), requirePermission(quizManagePermission));
   admin.get('/', validateInput('query', adminQuery), async (_request, response) => {
     response.json(await store.listQuizzes(response.locals.validated.query as QuizListOptions));

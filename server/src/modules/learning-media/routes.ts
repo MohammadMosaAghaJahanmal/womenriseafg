@@ -5,7 +5,7 @@ import type { IdentitySession, IdentityStore } from '../../identity/store';
 import { ApiError } from '../../middleware/errors';
 import { validateInput } from '../../middleware/validation';
 import { requireOriginAndJson, requireSecureTransport } from '../auth/request';
-import { loadIdentity, requirePermission, sessionCookie } from '../auth/session';
+import { loadIdentity, requirePermission } from '../auth/session';
 import type { EducationStatus } from '../education/contract';
 import { MediaError, mediaManagePermission, type MediaAsset, type MediaListOptions } from '../media/contract';
 import type { MediaStore } from '../media/store';
@@ -98,7 +98,7 @@ export function createLearningMediaRoutes(store: LearningMediaStore, media: Medi
     });
   }
 
-  admin.use(requireSecureTransport(options.production), loadIdentity(identity, sessionCookie(options.production).name),
+  admin.use(requireSecureTransport(options.production), loadIdentity(identity, options.production),
     requirePermission(administrationPermission), requirePermission(learningMediaManagePermission));
   admin.get('/', validateInput('query', adminQuery), async (_request, response) => {
     response.json(await store.list(response.locals.validated.query as LearningMediaListOptions));

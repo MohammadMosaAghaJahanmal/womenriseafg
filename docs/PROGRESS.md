@@ -797,3 +797,86 @@ Created the utf8mb4 `womenriseafg` database in WAMP MySQL 8.0.31 on loopback por
 - `npm run build` compiled both workspaces. `npm run db:migrate` applied the migrations, and the second run reported the schema current. The migration ledger has 18 entries.
 - The bootstrap CLI created the local super administrator `womenrise-admin`. The browser and API verified administrator sign-in, the Staff and assignments grant and sign-out.
 - `npm run dev` was left running in the background. Vite returned HTTP 200 on port 5173 and Express readiness confirmed the MySQL connection on port 3000. The guest catalogue returned 19 categories.
+
+## Local learning materials — 26 November 2026
+
+Published six open-licensed PDF books and two silent educational Shorts on the local WAMP database through the existing administrator publication workflow. Each entry includes a cover or preview image, source and creator credits, its license, and catalogue copy in all three interface languages. The PDFs retain the source editions and their attribution pages.
+
+| Language or topic | Published materials | Source |
+| --- | --- | --- |
+| Pashto | Simple Counting and Butterfly and Hornbill | [Simple Counting](https://content.digitallibrary.io/ps/book/آسانه-شمېرنه/) · [Butterfly and Hornbill](https://content.digitallibrary.io/ps/book/بورا-او-مرغه/) |
+| Dari | Little Ant’s Big Plan and Saber’s Special Boots | [Little Ant’s Big Plan](https://content.digitallibrary.io/fa-af/book/برنامهی-بزرگ-مورچهی-کوچک/) · [Saber’s Special Boots](https://content.digitallibrary.io/fa-af/book/بوتهای-خاص-صابر/) |
+| English | I Can Dress Myself! and Ann’s Extraordinary Experiment | [I Can Dress Myself!](https://content.digitallibrary.io/book/i-can-dress-myself/) · [Ann’s Extraordinary Experiment](https://content.digitallibrary.io/book/anns-extraordinary-experiment/) |
+| Science | Lettuce Seedling Time-Lapse (18.92 s) and Moon Rotation Animation (30.03 s) | [Lettuce Seedling Time-Lapse](https://commons.wikimedia.org/wiki/File:Timelapse_of_lettuce_emerging.webm) · [Moon Rotation Animation](https://commons.wikimedia.org/wiki/File:Moon_360_animation.webm) |
+
+- `curl.exe` downloaded the publisher PDFs and original clips. Poppler and pypdf verified the page counts, artwork and source credits. The books use CC BY 4.0. FFmpeg encoded 540 × 960 H.264 MP4 from the two silent clips, with portrait padding and the full frame retained. Their licenses are CC BY 2.0 and CC0 1.0, respectively.
+- `node work/publish-local-content.cjs` published eight entries and 16 media assets using the local admin API. It added content rows and private media objects. No schema migration or application code change was needed.
+- `node work/verify-local-content-final.cjs` verified the guest catalogue filters, license and source metadata, all eight download bodies and thumbnails, and both video byte-range responses. At 390 px, signed-out Chrome read, turned a page and downloaded each PDF through a temporary loopback HTTPS proxy. The Pashto and Dari catalogues rendered right-to-left and English rendered left-to-right. The Shorts feed played both clips and its Next Short button worked over the standard local HTTP origin.
+- Chrome and Firefox automation received empty HTTP 204 PDF responses on the plain HTTP origin. Direct requests to the same origin returned complete HTTP 200 PDF bodies. The temporary HTTPS browser run passed all PDF checks and was stopped after verification.
+
+The local site is running. Hosting and launch material approval remain with the owner.
+
+## Launch audit — 12 December 2026
+
+**Local release candidate tested. Public deployment awaits the selected cPanel account, canonical HTTPS domain, and approved launch catalogue.** The approval covers a review of Stages 1–14 and local fixes needed for the release. The traceability report and readiness follow-up describe the original stage evidence.
+
+| Stage | What the launch audit checked |
+| --- | --- |
+| 1 · Foundation | Started development normally and reached WAMP through the Vite proxy. Built and installed the production archive. |
+| 2 · Design | Reviewed mobile and desktop layout, keyboard navigation, themes and locale direction with the current built site. All 12 design reference images are present. |
+| 3 · Identity | Checked guest and staff controls in the server suite and initialized a new administrator on isolated MySQL. |
+| 4 · Educational organization | Ran the taxonomy and publication tests. The migrated release returned all 19 seeded categories. |
+| 5 · Media | Ran the upload, permission, byte-range, download and deletion tests. The app serves media from its private storage directory. |
+| 6 · Courses | Published a test curriculum and exercised guest learning, progress and completion. |
+| 7 · Video, Shorts and AI | Exercised media publication, captions, transcripts and video resume. The test illustration required alternative text in its three translations. |
+| 8 · Library | Verified the WAMP Pashto PDF reader, page turns and browser download over local HTTP. Exercised a fixture PDF through the extracted release. |
+| 9 · Engagement | Exercised bookmarks, quiz scoring and retake, paths, search, certificates and learner data clearing. |
+| 10 · Homepage and languages | Checked homepage and administration navigation with Pashto, Dari and English in both themes. |
+| 11 · Offline | Saved a real WAMP book and Short on a built local HTTP preview, then reopened both with browser networking disabled. Production-style HTTPS checks covered opt-in, cold reload, permission checks, storage exhaustion and data clearing. |
+| 12 · Security and quality | Patched three findings in development dependencies. The full and production-only dependency audits both report zero known vulnerabilities. Chrome ran 324 route checks, 48 homepage layouts and 60 scoped accessibility scans across both themes and all three locales. The examined scans reported zero violations. |
+| 13 · Hosting preparation | Built, inspected and extracted the archive, installed the locked runtime, and repeated migrations with a separate migration user. The hosting plan and live controls remain to be verified. |
+| 14 · Readiness | Production now returns HTTP 503 for a missing or incomplete migration ledger. The extracted app returned 200 after all 18 required migrations, using the restricted runtime user. |
+
+Updated the server startup and migration CLI, added readiness regression coverage, refreshed the dependency manifests, and documented the local offline preview in README and the production readiness check in the deployment runbook. The readiness check is read-only. No schema migration was added. The local WAMP catalogue remains the six test books and two test Shorts.
+
+- `npm ci`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm run package:deployment`, `npm audit`, `npm audit --omit=dev` and `git diff --check` passed. The test suite passed 44 of 44 on isolated MySQL 8.0.31 with all integration checks enabled.
+- The extracted archive passed clean server-only installation, the production startup entry, and guest and administrator browser checks through local HTTPS. The first synthetic fixture import was rejected for missing illustration descriptions. Adding that information to the fixture allowed the approved workflow to complete on a fresh test schema.
+- The archive contains 354 entries and excludes local credentials, accounts, storage and database dumps. Release SHA-256 is `b3028e0a3846f6d937d64d67a0f516458a50d3ea4e31c913447c7909c73185c9`.
+- Vite still reports existing Rollup annotation and chunk-size warnings. The runtime install reports the existing `dottie` deprecation.
+- Scoped contributor assignments cover courses. Other content still uses module permissions. Operations displays staff audit and backup records, with other security events in private logs. Physical-device installation, manual assistive-technology checks, native-language editorial review, provider limits, live TLS and media delivery, and retention and backup decisions remain to be verified or approved.
+
+The cPanel handoff checklist covers installation, administrator setup, live smoke tests and rollback. Publish the owner-approved materials through the production CMS.
+
+## cPanel preparation script — 12 December 2026
+
+Added `npm run deploy:prepare` to the root manifest and documented it in README. The script builds both workspaces and runs the existing database migrations after a successful build. cPanel starts the prepared app with `app.js`.
+
+Ran `npm run deploy:prepare` against fresh isolated MySQL 8.0.31 and repeated `npm run db:migrate`, which reported the schema current. The built startup entry returned HTTP 200 for the site and readiness with a separate restricted runtime user. The downloaded manifest matches the repository file. The public host still needs its own build, migration and startup checks.
+
+Extended `deploy:prepare` to run `npm ci --include=dev` before building and migrating. Verified the full sequence in a source copy with no dependencies or build artifacts, on a fresh isolated MySQL 8.0.31 schema. The install reported zero known vulnerabilities and the migration retry reported the schema current. The updated download contains the root manifest for cPanel's script runner.
+
+## Built ZIP for cPanel Node.js Selector
+
+The hosted source build stopped at TypeScript because both workspaces could not resolve dependencies. Its log contains no migration run. Added a `.zip` target to `npm run package:deployment` that packages the built client and server with a standalone runtime manifest and a lock derived from the source lock. The ZIP supports **Run NPM Install**, **Run JS Script → db:migrate**, then **Restart** through Setup Node.js App. The `.tar.gz` target still builds a workspace release for shell installation.
+
+Verified the 352-entry ZIP excludes private data, credentials and uploaded media. Its SHA-256 is `ea87d2a73bf0b36baea860fdbe88814f444d19e5de4c502ace99afa7ecbe9893`. A fresh production-mode `npm install` installed 125 packages, kept the supplied lock unchanged, and reported zero known vulnerabilities. Migrations applied and repeated successfully on isolated MySQL 8.0.31. The extracted app served the frontend, guest API, readiness check, and service worker. Lint and `git diff --check` passed. The cPanel installation and live HTTPS checks remain pending.
+
+### Hosted database migration diagnosis
+
+The hosted homepage and health endpoint served HTTP 200. Readiness returned HTTP 503 and the book and category APIs returned HTTP 500. The migration command exited before reporting the first completed migration.
+
+Updated the migration CLI to show configuration field names and safe MySQL error hints. The compiled replacement fits the deployed ZIP and keeps credentials and SQL out of the output. Checked a blank password, rejected authentication, an unavailable database name, a runtime user without DDL grants, a successful migration and a repeat on isolated MySQL 8.0.31 using the extracted ZIP. The host still needs the revised CLI's output to identify its database fault.
+
+After the database password was corrected on the host, Staff completed and the next migration failed. The public category, book and course endpoints returned HTTP 200 while readiness returned 503. Reproduced the same stop after Staff on isolated MariaDB 10.10.2 with the previous release. The Curriculum authoring migration now selects the check-constraint removal syntax by database server version. The corrected command resumed the partially applied migration, completed the rest of the ledger, and reported every migration current on repeat. The extracted cPanel bundle accepted the compiled `authoringMigration.js` replacement and served readiness and guest catalogues against the test MariaDB schema. The server build, ESLint and all 44 tests on isolated MySQL 8.0.31 passed. The replacement still needs to be applied on cPanel.
+
+### First administrator from cPanel
+
+Added `auth:bootstrap:cpanel` to the source and packaged runtime manifests. It reads the username and passphrase from `.env.admin-bootstrap` in the private app directory and reuses the first-administrator transaction. The file is removed after successful creation. The production database schema is unchanged.
+
+The compiled CLI and updated runtime manifest passed a clean install and a local production test against isolated MySQL 8.0.31. Checked missing and invalid input, file cleanup, existing-admin protection and administrator sign-in over local HTTPS. The changed files passed ESLint and `git diff --check`. Repository-wide lint still reports errors in the unrelated `.github/modernize/.runtime` hook. The cPanel UI run remains to be verified on the host.
+
+### Configurable account HTTPS check
+
+Added the production `AUTH_REQUIRE_HTTPS` setting. The default requires Express to verify HTTPS. With the switch off, the exact `AUTH_PUBLIC_ORIGIN` determines whether the app keeps Secure cookies behind a TLS-terminating proxy or uses a separate cookie and session token hash for explicit HTTP operation. Origin validation, credentials, rate limits and permission checks continue to apply. This change requires no database migration.
+
+The server workspace build, ESLint on `server/src` and `server/tests`, and all 46 tests on isolated MySQL 8.0.31 passed. The extracted cPanel release installed 125 runtime dependencies with `npm ci --omit=dev --ignore-scripts --no-audit --no-fund` and ran through `app.js`. In Chrome, strict mode required trusted HTTPS through a test proxy. Disabling the check with an HTTPS origin allowed administrator sign-in, student registration and sign-in, and logout with Secure cookies. Explicit HTTP passed the same flows with the separate HTTP cookie. The 18-file compiled patch has SHA-256 `32773a738f3e00e1e65541f441a22b5c80faa7893c4f70719518b514b16714e2`. Installation and verification on the live cPanel host remain pending.

@@ -28,6 +28,25 @@ Use the [privacy operations guide](PRIVACY-OPERATIONS.md) to record retention de
 
 ## Prepare and install the release
 
+### CloudLinux Node.js Selector without Terminal
+
+Build a precompiled ZIP on the development machine. The ZIP contains one root npm package with the server runtime dependencies and a matching lockfile.
+
+```bash
+npm ci
+npm run package:deployment -- /absolute/private/path/womenriseafg-cpanel-ready.zip
+```
+
+1. Upload and extract the ZIP with cPanel File Manager into a new private directory under the account home, such as `womenriseafg/cpanel-release`. Check that `app.js`, `package.json`, `package-lock.json`, `client/dist/` and `server/dist/` are inside that directory.
+2. Place the production `.env` beside `app.js` and point `STORAGE_ROOT` at the existing private storage directory or a new private directory for a first deployment.
+3. In Setup Node.js App, set Application root to the new private directory. Keep the domain at `/`, select Production mode and set the startup file to `app.js`. Save these settings.
+4. Click **Run NPM Install**. After it succeeds, click **Run JS Script**, select **`db:migrate`**, and wait for it to finish. The configured database user needs migration grants for this step. For an existing site, back up the database and media before running migrations. Apply the restricted runtime database credentials before serving traffic.
+5. Click **Restart** and visit the production health and readiness endpoints. Continue with the live verification checks below.
+
+[CloudLinux Node.js Selector](https://docs.cloudlinux.com/cloudlinuxos/lve_manager/#node-js-selector-client-plugin)
+
+### Shell installation from the workspace archive
+
 On a development or release machine, install the locked dependencies and run the production packager. Supply a new filename in a private directory. The packager builds both workspaces and prints the archive's SHA-256. Transfer the archive and digest over an authenticated channel.
 
 ```bash
@@ -80,10 +99,13 @@ Edit the private release-root `.env` or use the application manager's environmen
 | `MEDIA_MAX_UPLOAD_BYTES` | Integer byte limit within the provider's request limits, including margin for multipart metadata. |
 | `SHORT_MAX_SECONDS` | Default 90 seconds. Set the editorial maximum for Shorts and variants. |
 | `AUTH_PUBLIC_ORIGIN` | Exact browser-facing origin, e.g. `https://learn.example.com`. Use lower-case hostname and omit the trailing slash. |
+| `AUTH_REQUIRE_HTTPS` | Defaults to `true`. Set `false` with an explicit HTTPS origin when the hosting edge enforces HTTPS and cannot forward scheme metadata. The app keeps secure session cookies and the same-origin check. |
 | `AUTH_TRUSTED_PROXY_IPS` | Leave empty with native Passenger. For a provider-managed TCP proxy, set only the verified immediate proxy IPs. Require the trusted proxy to overwrite forwarded scheme, host and client address using the actual connection. |
 | `LOG_LEVEL` | `info` or the operational level approved for the host. Keep private logs with a retention and rotation limit. |
 
 Verify actual account quota in cPanel because the application's storage usage view can reflect the underlying filesystem. Use the private storage folder with app-managed UUIDs and keep Apache aliases away from it. [Express proxy configuration](https://expressjs.com/en/5x/guide/behind-proxies/)
+
+When using `AUTH_REQUIRE_HTTPS=false` behind LiteSpeed with an HTTPS public origin, enable the hosting edge's HTTP-to-HTTPS redirect and keep the Node listener private. The app leaves the proxy trust policy in place. For an intentional private HTTP test, set `AUTH_PUBLIC_ORIGIN` to the exact `http://` address and restart. Passwords and session cookies travel without encryption over HTTP. The app accepts account writes only on the configured origin, and browser offline support still requires a secure context.
 
 ## Initialize MySQL and the first administrator
 
@@ -106,6 +128,8 @@ Verify actual account quota in cPanel because the application's storage usage vi
    printf '%s' "$wra_admin_passphrase" | NODE_ENV=production npm run auth:bootstrap -- administrator
    unset wra_admin_passphrase
    ```
+
+   In cPanel File Manager, you can instead create `.env.admin-bootstrap` beside `app.js` in the private application root. Enable **Show Hidden Files** and set the file to `0600` before entering the credentials. Put the username on line 1 and a unique passphrase of at least 15 characters on line 2. Run **Setup Node.js App → Run JS Script → `auth:bootstrap:cpanel`** in Production mode. The command creates the first super administrator and removes the temporary file on success. If it reports a cleanup error or you abandon setup, remove that file in File Manager.
 
 4. Schedule session cleanup daily under **cPanel → Advanced → Cron Jobs** after the manual command succeeds. This example runs at 02:17 in the scheduler's timezone. Substitute the approved absolute Node path and active release. Update the job when switching releases. Limit log retention.
 
@@ -204,7 +228,7 @@ If code startup or routing fails and the previous release supports the current s
 | Symptom | Where to check |
 | --- | --- |
 | Passenger 500, 502 or spawn timeout | View the account's application log. Check the selected Node version, private release path, installed server workspace, `app.js`, both build directories, secret settings and worker permission. Restart using the applicable manager. |
-| Health works and readiness returns 503 | Check MySQL TCP reachability, account prefixes, schema grant, password and connection quota. If readiness passes while catalog queries fail, check that the intended schema is migrated. |
+| Health works and readiness returns 503 | Check MySQL TCP reachability, account prefixes, schema grant, password and connection quota. Production readiness also checks every required migration in the database ledger. Run the migration command against the intended schema and verify that the runtime account can read the ledger. |
 | Sign-in returns `HTTPS_REQUIRED` or rejects origin | Check the canonical HTTPS hostname, exact `AUTH_PUBLIC_ORIGIN` and the approved proxy mode. Under native Passenger confirm secure metadata reaches Node. Under TCP verify the actual immediate IP and edge HTTPS forwarding. |
 | Unexpected 429 or sign-in busy | Check application logs and provider resource limits. Throttling is per source IP per worker. Confirm correct client-address metadata before changing the proxy setup. |
 | Deep link returns Apache 404 or an API returns HTML | Confirm the origin's root mapping and remove catch-all index rewrites from the provider config through the approved control panel workflow. Keep `/api/v1` under Express. |

@@ -76,14 +76,31 @@ test('configuration is typed, anchored to the project and rejects unsafe values 
 
 test('authentication accepts a canonical origin and only explicit proxy addresses', () => {
   const production = { NODE_ENV: 'production', DB_PASSWORD: 'test-fixture' };
-  assert.deepEqual(readSettings(production).auth, { origins: [], trustedProxies: [] });
+  assert.deepEqual(readSettings(production).auth, { origins: [], trustedProxies: [], transport: 'verified-https' });
   assert.throws(() => readSettings({ ...production, AUTH_PUBLIC_ORIGIN: 'http://example.test' }), /AUTH_PUBLIC_ORIGIN/);
   assert.throws(() => readSettings({ AUTH_PUBLIC_ORIGIN: 'https://example.test/somewhere' }), /AUTH_PUBLIC_ORIGIN/);
   assert.throws(() => readSettings({ AUTH_TRUSTED_PROXY_IPS: 'true' }), /AUTH_TRUSTED_PROXY_IPS/);
   assert.deepEqual(readSettings({
     ...production, AUTH_PUBLIC_ORIGIN: 'https://example.test', AUTH_TRUSTED_PROXY_IPS: '127.0.0.1, ::1',
-  }).auth, { origins: ['https://example.test'], trustedProxies: ['127.0.0.1', '::1'] });
+  }).auth, { origins: ['https://example.test'], trustedProxies: ['127.0.0.1', '::1'], transport: 'verified-https' });
   assert.ok(readSettings({ PORT: '4070' }).auth.origins.includes('http://127.0.0.1:4070'));
+});
+
+test('relaxing the Node HTTPS check still requires one exact production origin', () => {
+  const production = { NODE_ENV: 'production', DB_PASSWORD: 'test-fixture' };
+  assert.throws(() => readSettings({ ...production, AUTH_REQUIRE_HTTPS: 'off' }), {
+    message: 'Invalid environment settings: AUTH_REQUIRE_HTTPS',
+  });
+  const relaxed = { ...production, AUTH_REQUIRE_HTTPS: 'false' };
+  assert.deepEqual(readSettings(relaxed).auth, {
+    origins: [], trustedProxies: [], transport: 'verified-https',
+  });
+  assert.deepEqual(readSettings({ ...relaxed, AUTH_PUBLIC_ORIGIN: 'https://example.test' }).auth, {
+    origins: ['https://example.test'], trustedProxies: [], transport: 'edge-https',
+  });
+  assert.deepEqual(readSettings({ ...relaxed, AUTH_PUBLIC_ORIGIN: 'http://example.test' }).auth, {
+    origins: ['http://example.test'], trustedProxies: [], transport: 'http',
+  });
 });
 
 test('Sequelize is configured with the MySQL dialect and the configured schema', async () => {

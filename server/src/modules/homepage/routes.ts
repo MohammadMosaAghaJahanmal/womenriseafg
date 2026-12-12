@@ -6,7 +6,7 @@ import type { IdentitySession, IdentityStore } from '../../identity/store';
 import { ApiError } from '../../middleware/errors';
 import { validateInput } from '../../middleware/validation';
 import { requireOriginAndJson, requireSecureTransport } from '../auth/request';
-import { loadIdentity, requirePermission, sessionCookie } from '../auth/session';
+import { loadIdentity, requirePermission } from '../auth/session';
 import { HomepageError, homepageManagePermission, type HomepageSettings, type HomeQuery } from './contract';
 import type { HomepageStore } from './store';
 import { courseOpen, editSettings, homeQuery, imageQuery } from './validation';
@@ -51,7 +51,7 @@ export function createHomepageRoutes(store: HomepageStore, identity: IdentitySto
     response.status(204).end();
   });
 
-  admin.use(secure, loadIdentity(identity, sessionCookie(options.production).name),
+  admin.use(secure, loadIdentity(identity, options.production),
     requirePermission(administrationPermission), requirePermission(homepageManagePermission));
   admin.get('/', async (_request, response) => {
     response.json(await store.getSettings());

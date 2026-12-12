@@ -5,7 +5,7 @@ import { administrationPermission } from '../../identity/roles';
 import type { IdentitySession, IdentityStore } from '../../identity/store';
 import { validateInput } from '../../middleware/validation';
 import { requireOriginAndJson, requireSecureTransport } from '../auth/request';
-import { loadIdentity, requirePermission, sessionCookie } from '../auth/session';
+import { loadIdentity, requirePermission } from '../auth/session';
 import type { MediaKind } from '../media/contract';
 import type { createMediaFiles } from '../media/files';
 import { operationsPermission } from './migration';
@@ -25,7 +25,7 @@ export function createOperationsRoutes(db: Sequelize, files: Pick<ReturnType<typ
   const router = Router();
   const admin = Router();
   const origin = requireOriginAndJson(options.origins);
-  admin.use(requireSecureTransport(options.production), loadIdentity(identity, sessionCookie(options.production).name),
+  admin.use(requireSecureTransport(options.production), loadIdentity(identity, options.production),
     requirePermission(administrationPermission), requirePermission(operationsPermission));
 
   admin.get('/', validateInput('query', Joi.object({})), async (_request, response) => {

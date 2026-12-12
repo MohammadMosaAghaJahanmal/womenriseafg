@@ -4,6 +4,7 @@ import pino from 'pino';
 import { createApp } from './app';
 import { createDatabase } from './config/database';
 import { clientBuild, loadSettings } from './config/environment';
+import { assertCurrentSchema } from './config/schemaReadiness';
 import { createIdentityStore } from './identity/store';
 import { createAuthRoutes } from './modules/auth/routes';
 import { createEducationRoutes } from './modules/education/routes';
@@ -48,7 +49,7 @@ function start() {
   const app = createApp({
     production,
     logger,
-    checkDatabase: () => db.authenticate(),
+    checkDatabase: () => production ? assertCurrentSchema(db) : db.authenticate(),
     publicDirectory: production ? clientBuild : undefined,
     identityRoutes: createAuthRoutes(identity, routeOptions),
     educationRoutes: createEducationRoutes(createEducationStore(db), identity, routeOptions),
@@ -66,6 +67,7 @@ function start() {
     staffRoutes: createStaffRoutes(db, courses, identity, routeOptions),
     operationsRoutes: createOperationsRoutes(db, files, identity, routeOptions),
     homepageRoutes: createHomepageRoutes(createHomepageStore(db), identity, routeOptions),
+    accountTransport: settings.auth.transport,
     trustedProxies: settings.auth.trustedProxies,
     // The loader reports a synthetic loopback address to Express even on its Unix socket.
     passengerSocket: passenger ? () => typeof server.address() === 'string' : undefined,

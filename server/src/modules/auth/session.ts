@@ -3,21 +3,26 @@ import type { Request, RequestHandler } from 'express';
 import type { IdentitySession, IdentityStore } from '../../identity/store';
 import { accountPermission } from '../../identity/roles';
 import { ApiError } from '../../middleware/errors';
+import { accountTransport } from './request';
 
 const hour = 3600000;
-export function sessionCookie(production: boolean) {
-  const options = { httpOnly: true, secure: production, sameSite: 'strict' as const, path: '/' };
-  return { name: production ? '__Host-womenriseafg_session' : 'womenriseafg_session', options };
+const plainHttpCookie = 'womenriseafg_http_session';
+
+export function sessionCookie(request: Request, production: boolean) {
+  const secure = production && accountTransport(request) !== 'http';
+  const name = secure ? '__Host-womenriseafg_session' : production ? plainHttpCookie : 'womenriseafg_session';
+  return { name, options: { httpOnly: true, secure, sameSite: 'strict' as const, path: '/' } };
 }
 
-export function hashSessionToken(token: string) {
-  return createHash('sha256').update(token).digest('hex');
+function hashSessionToken(token: string, cookieName: string) {
+  // An HTTP session token cannot become an HTTPS session by changing its cookie name.
+  return createHash('sha256').update(cookieName === plainHttpCookie ? 'http:' + token : token).digest('hex');
 }
 
-export function newSession(administrator: boolean) {
+export function newSession(administrator: boolean, cookieName: string) {
   const token = randomBytes(32).toString('base64url');
   const expiresAt = new Date(Date.now() + hour * (administrator ? 2 : 8));
-  return { token, tokenHash: hashSessionToken(token), expiresAt };
+  return { token, tokenHash: hashSessionToken(token, cookieName), expiresAt };
 }
 
 export function requestTokenHash(request: Request, cookieName: string) {
@@ -25,12 +30,12 @@ export function requestTokenHash(request: Request, cookieName: string) {
     .filter(part => part.startsWith(cookieName + '='));
   if (matches.length !== 1) return undefined;
   const token = matches[0]!.slice(cookieName.length + 1);
-  return /^[A-Za-z0-9_-]{43}$/.test(token) ? hashSessionToken(token) : undefined;
+  return /^[A-Za-z0-9_-]{43}$/.test(token) ? hashSessionToken(token, cookieName) : undefined;
 }
 
-export function loadIdentity(store: IdentityStore, cookieName: string): RequestHandler {
+export function loadIdentity(store: IdentityStore, production: boolean): RequestHandler {
   return async (request, response, next) => {
-    const tokenHash = requestTokenHash(request, cookieName);
+    const tokenHash = requestTokenHash(request, sessionCookie(request, production).name);
     const account = tokenHash ? await store.findSession(tokenHash) : null;
     response.locals.identity = account;
     next();

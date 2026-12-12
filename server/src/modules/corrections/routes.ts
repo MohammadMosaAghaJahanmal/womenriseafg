@@ -8,7 +8,7 @@ import type { IdentitySession, IdentityStore } from '../../identity/store';
 import { ApiError } from '../../middleware/errors';
 import { validateInput } from '../../middleware/validation';
 import { requireOriginAndJson, requireSecureTransport } from '../auth/request';
-import { loadIdentity, requirePermission, sessionCookie } from '../auth/session';
+import { loadIdentity, requirePermission } from '../auth/session';
 import { correctionManagePermission, correctionStates, correctionTarget, type CorrectionState } from './contract';
 import { createCorrectionStore } from './store';
 
@@ -54,7 +54,7 @@ export function createCorrectionRoutes(db: Sequelize, identity: IdentityStore,
       response.status(201).end();
     });
 
-  admin.use(noStore, secure, loadIdentity(identity, sessionCookie(options.production).name),
+  admin.use(noStore, secure, loadIdentity(identity, options.production),
     requirePermission(administrationPermission), requirePermission(correctionManagePermission));
   admin.get('/', validateInput('query', queueInput), async (_request, response) => {
     const { status, page } = response.locals.validated.query as { status: CorrectionState; page: number };

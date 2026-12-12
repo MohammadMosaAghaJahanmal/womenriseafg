@@ -7,6 +7,7 @@ import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { isPublicAsset } from './config/staticAssets';
 import { errorHandler, notFound } from './middleware/errors';
+import type { AccountTransport } from './modules/auth/request';
 import { createHealthRoutes } from './modules/health/routes';
 
 interface AppOptions {
@@ -28,6 +29,7 @@ interface AppOptions {
   staffRoutes?: Router;
   operationsRoutes?: Router;
   homepageRoutes?: Router;
+  accountTransport?: AccountTransport;
   trustedProxies?: string[];
   passengerSocket?: () => boolean;
 }
@@ -45,6 +47,8 @@ function staticCache(asset: string) {
 export function createApp(options: AppOptions): Express {
   const app = express();
   app.disable('x-powered-by');
+  app.locals.accountTransport = options.accountTransport ?? 'verified-https';
+  const plainHttp = options.production && options.accountTransport === 'http';
   const passengerSocket = options.passengerSocket;
   if (passengerSocket) {
     app.set('trust proxy', (_address: string, hop: number) => hop === 0 && passengerSocket());
@@ -62,7 +66,7 @@ export function createApp(options: AppOptions): Express {
     app.set('trust proxy', options.trustedProxies?.length ? options.trustedProxies : false);
   }
   app.use(helmet({
-    strictTransportSecurity: options.production,
+    strictTransportSecurity: plainHttp ? { maxAge: 0, includeSubDomains: false } : options.production,
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
@@ -75,7 +79,7 @@ export function createApp(options: AppOptions): Express {
         frameSrc: ["'none'"],
         frameAncestors: ["'none'"],
         objectSrc: ["'none'"],
-        upgradeInsecureRequests: options.production ? [] : null,
+        upgradeInsecureRequests: options.production && !plainHttp ? [] : null,
       },
     },
   }));

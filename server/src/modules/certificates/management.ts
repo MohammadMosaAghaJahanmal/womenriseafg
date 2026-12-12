@@ -9,7 +9,7 @@ import type { IdentityStore } from '../../identity/store';
 import { ApiError } from '../../middleware/errors';
 import { validateInput } from '../../middleware/validation';
 import { requireOriginAndJson, requireSecureTransport } from '../auth/request';
-import { loadIdentity, requirePermission, sessionCookie } from '../auth/session';
+import { loadIdentity, requirePermission } from '../auth/session';
 import { CertificateMigrationError } from './migration';
 
 const permission = 'certificates:manage';
@@ -104,7 +104,7 @@ export function createCertificateManagementRoutes(db: Sequelize, identity: Ident
     const settings = await readSettings();
     response.json({ templates: settings.templates.filter(item => item.enabled) });
   });
-  admin.use(requireSecureTransport(options.production), loadIdentity(identity, sessionCookie(options.production).name),
+  admin.use(requireSecureTransport(options.production), loadIdentity(identity, options.production),
     requirePermission(administrationPermission), requirePermission(permission));
   admin.get('/', async (_request, response) => { response.json(await readSettings()); });
   admin.put('/', json, validateInput('body', settingsInput), async (_request, response) => {

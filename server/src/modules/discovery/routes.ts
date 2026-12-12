@@ -6,7 +6,7 @@ import type { IdentitySession, IdentityStore } from '../../identity/store';
 import { ApiError } from '../../middleware/errors';
 import { validateInput } from '../../middleware/validation';
 import { requireOriginAndJson, requireSecureTransport } from '../auth/request';
-import { loadIdentity, requirePermission, sessionCookie } from '../auth/session';
+import { loadIdentity, requirePermission } from '../auth/session';
 import { educationStatuses, type EducationStatus } from '../education/contract';
 import { canonicalMediaLocale } from '../media/contract';
 import {
@@ -116,7 +116,7 @@ export function createDiscoveryRoutes(store: DiscoveryStore, identity: IdentityS
     response.json({ items: await store.recommendations(kind, id, language) });
   });
 
-  admin.use(requireSecureTransport(options.production), loadIdentity(identity, sessionCookie(options.production).name),
+  admin.use(requireSecureTransport(options.production), loadIdentity(identity, options.production),
     requirePermission(administrationPermission), requirePermission(discoveryManagePermission));
   function mountGroups(base: string, kind: string, groups: DiscoveryStore) {
     admin.get(base, validateInput('query', pathList), async (_request, response) => {

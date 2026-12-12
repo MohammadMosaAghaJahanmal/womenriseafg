@@ -11,7 +11,7 @@ import { createDatabase } from '../src/config/database';
 import { readSettings } from '../src/config/environment';
 import { migrateIdentity } from '../src/identity/migration';
 import { superAdminRole } from '../src/identity/roles';
-import { createIdentityStore } from '../src/identity/store';
+import { createIdentityStore, type IdentitySession } from '../src/identity/store';
 import { isStrongPassword, loginInput, registerInput } from '../src/modules/auth/credentials';
 import { hashPassword } from '../src/modules/auth/passwords';
 import { createAuthRoutes } from '../src/modules/auth/routes';
@@ -74,6 +74,67 @@ test('same-origin logout expires the browser cookie when the store cannot revoke
     await new Promise<void>(resolve => server.close(() => resolve()));
     await db.close();
   }
+});
+
+test('account transport uses the configured origin and keeps HTTP tokens separate from HTTPS sessions', async t => {
+  const db = createDatabase(readSettings({}).database);
+  t.after(() => db.close());
+  const logger = pino({ level: 'silent' });
+  const password = 'isolated-transport-passphrase';
+  const passwordHash = await hashPassword(password);
+  const user = { id: 'transport-fixture', login: 'admin-fixture', roles: ['admin'], permissions: ['admin:access'] };
+  const sessions = new Map<string, IdentitySession>();
+  const store = {
+    ...createIdentityStore(db),
+    findCredentials: async () => ({ ...user, active: true, passwordHash }),
+    createSession: async (_id: string, session: { tokenHash: string }, _passwordHash: string, adminScope: boolean) => {
+      sessions.set(session.tokenHash, { ...user, adminScope });
+      return user;
+    },
+    findSession: async (tokenHash: string) => sessions.get(tokenHash) ?? null,
+    revokeSession: async (tokenHash: string) => sessions.delete(tokenHash) ? user.id : null,
+  };
+  async function open(origin: string) {
+    const { auth } = readSettings({ NODE_ENV: 'production', DB_PASSWORD: 'fixture',
+      AUTH_REQUIRE_HTTPS: 'false', AUTH_PUBLIC_ORIGIN: origin });
+    const server = createServer(createApp({ production: true, accountTransport: auth.transport, logger,
+      checkDatabase: async () => {}, identityRoutes: createAuthRoutes(store, { production: true, origins: auth.origins, logger }) }));
+    t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
+    const base = await listen(server) + '/api/v1';
+    const signIn = (from = origin) => fetch(base + '/auth/admin-login', {
+      method: 'POST', headers: { Origin: from, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: user.login, password }),
+    });
+    const access = (cookie: string) => fetch(base + '/admin/access', { headers: { Cookie: cookie } });
+    const logout = (cookie: string) => fetch(base + '/auth/logout', {
+      method: 'POST', headers: { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json' }, body: '{}',
+    });
+    return { signIn, access, logout };
+  }
+
+  const edge = await open(browserOrigin);
+  const plainOrigin = 'http://learning.example.test';
+  const plain = await open(plainOrigin);
+  assert.equal((await edge.signIn(plainOrigin)).status, 403);
+  assert.equal((await plain.signIn(browserOrigin)).status, 403);
+  const edgeLogin = await edge.signIn();
+  const plainLogin = await plain.signIn();
+  assert.equal(edgeLogin.status, 200);
+  assert.equal(plainLogin.status, 200);
+  const secureHeader = edgeLogin.headers.get('set-cookie')!;
+  const plainHeader = plainLogin.headers.get('set-cookie')!;
+  assert.match(secureHeader, /^__Host-womenriseafg_session=.+; Secure;/);
+  assert.match(plainHeader, /^womenriseafg_http_session=.+; HttpOnly; SameSite=Strict/);
+  assert.doesNotMatch(plainHeader, /; Secure/i);
+  assert.equal(plainLogin.headers.get('strict-transport-security'), 'max-age=0');
+  assert.doesNotMatch(plainLogin.headers.get('content-security-policy') ?? '', /upgrade-insecure-requests/);
+  const secureCookie = secureHeader.split(';')[0]!;
+  const plainCookie = plainHeader.split(';')[0]!;
+  assert.equal((await edge.access(secureCookie)).status, 200);
+  assert.equal((await plain.access(plainCookie)).status, 200);
+  assert.equal((await edge.access(plainCookie.replace('womenriseafg_http_session=', '__Host-womenriseafg_session='))).status, 401);
+  assert.equal((await plain.logout(plainCookie)).status, 204);
+  assert.equal((await plain.access(plainCookie)).status, 401);
 });
 
 test('identity and permissions on an isolated migrated MySQL schema', {

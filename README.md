@@ -44,7 +44,7 @@ For separate terminals, use `npm run dev:server` and `npm run dev:client`. By de
 
 Run `npm run build` from the root to compile the client to `client/dist/` and the backend to `server/dist/`. Provide the application database credentials, including a nonblank `DB_PASSWORD`, in the server environment or root `.env`. Run `npm start` and open http://127.0.0.1:3000 (or the configured port).
 
-The production entry, `app.js`, selects production mode and serves the built client and API from one origin. For cPanel, run `npm run package:deployment -- /absolute/private/path/womenriseafg-deployment.tar.gz` to build and package a clean release. The [deployment runbook](docs/DEPLOYMENT.md) covers provider checks, secure Passenger or TCP proxy setup, private storage, database initialization, backups, and rollback.
+The production entry, `app.js`, selects production mode and serves the built client and API from one origin. Build a precompiled ZIP for the cPanel Node.js Selector with `npm run package:deployment -- /absolute/private/path/womenriseafg-cpanel-ready.zip`. For shell-based installation, use a `.tar.gz` target. The [deployment runbook](docs/DEPLOYMENT.md) covers both installation paths, proxy setup, database initialization, backups, and rollback.
 
 ## Prepare the application database
 
@@ -83,11 +83,14 @@ Super administrators manage staff in **Staff and assignments**. Contributors sig
 | `npm run typecheck` | Check TypeScript in both workspaces |
 | `npm test` | Run the server regression suite using Node's test runner |
 | `npm run build` | Build both workspaces for production |
-| `npm run package:deployment -- /path/to/release.tar.gz` | Build a fresh cPanel release archive and print its SHA-256 digest |
+| `npm run deploy:prepare` | Install locked dependencies including build tools, build both workspaces, and apply migrations using the configured database connection |
+| `npm run package:deployment -- /path/to/release.zip` | Build a precompiled cPanel ZIP with a standalone runtime manifest and print its SHA-256 digest |
+| `npm run package:deployment -- /path/to/release.tar.gz` | Build a precompiled workspace archive for shell installation and print its SHA-256 digest |
 | `npm start` | Serve the built application from Express |
 | `npm audit --omit=dev` | Review the installed runtime dependency tree for known advisories |
 | `npm run db:migrate` | Apply and verify identity, education, media, courses, learning media, books, quizzes, discovery, certificates and homepage migrations |
 | `npm run auth:bootstrap -- USERNAME` | Establish the first super administrator with a passphrase on standard input |
+| `npm run auth:bootstrap:cpanel` | Establish the first super administrator from a temporary private file as described in the deployment runbook |
 | `npm run auth:recover -- USERNAME` | Replace an administrator's passphrase and revoke active sessions |
 | `npm run auth:purge-sessions` | Remove expired identity sessions |
 
@@ -106,7 +109,8 @@ The server loads the project-root `.env` once at startup and validates it with J
 | `MEDIA_MAX_UPLOAD_BYTES` | `134217728` | Maximum bytes in one uploaded file. Match the provider's request body and upload timeout settings |
 | `SHORT_MAX_SECONDS` | `90` | Maximum measured length for a Short and its quality variants. Accepts whole seconds from 1 to 600 |
 | `LOG_LEVEL` | `info` | Structured server logging level |
-| `AUTH_PUBLIC_ORIGIN` | Local API and Vite origins | In production, set the exact browser-facing HTTPS origin with no trailing slash. Account writes remain unavailable without it |
+| `AUTH_PUBLIC_ORIGIN` | Local API and Vite origins | In production, set one exact browser-facing origin with no trailing slash. Account writes remain unavailable without it |
+| `AUTH_REQUIRE_HTTPS` | `true` | Production defaults to verified HTTPS. With `false`, an HTTPS origin keeps secure cookies behind a TLS-terminating host, and an explicit HTTP origin enables plaintext sessions |
 | `AUTH_TRUSTED_PROXY_IPS` | Empty | Exact IP addresses for a trusted TCP proxy that overwrites forwarding headers. Leave empty for native Passenger, which supplies its secure metadata over the application socket |
 
 ## Foundation API
@@ -114,7 +118,7 @@ The server loads the project-root `.env` once at startup and validates it with J
 | Method and path | Result |
 | --- | --- |
 | `GET /api/v1/health` | HTTP 200 with `{"status":"ok"}` when Express is running |
-| `GET /api/v1/ready` | HTTP 200 with `{"status":"ready"}` after a successful Sequelize connection check, or HTTP 503 if MySQL cannot be reached or authenticated |
+| `GET /api/v1/ready` | HTTP 200 with `{"status":"ready"}` when MySQL is reachable and the production migration ledger is current. Development checks the connection. A failed check returns HTTP 503. |
 
 Both endpoints are public and read-only. Query parameters are rejected. Public error responses omit credentials, SQL and internal exception details. To verify a local connection after startup, open the readiness endpoint through either the frontend dev server or the production origin. An HTTP 503 calls for checking the schema, credentials, address and port.
 
@@ -205,6 +209,15 @@ Popular courses are ranked by cumulative opens of the published course page. The
 Migration `011-homepage` adds `homepage_settings` and `homepage_course_opens`, and grants `homepage:manage` to the built-in administrators. The public homepage and branding are available at `/api/v1/homepage` and `/api/v1/homepage/branding`. The editor uses the protected `/api/v1/admin/homepage` endpoint. The configuration and counts share the existing MySQL database and selected images use the existing private media storage.
 
 ## Offline learning and data saving
+
+To try offline learning with local WAMP, run `npm run build` from the project root. Run `npm run dev:server` in one terminal. With port 5173 free, open another terminal in the project root and run:
+
+```sh
+cd client
+node ../node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Visit [local Downloads](http://127.0.0.1:5173/downloads) and enable offline access. Save a permitted resource while the server is reachable, then open its copy in Downloads after disconnecting. Use this preview on the same computer. The public deployment uses HTTPS and the production startup instructions above.
 
 Open **Downloads** and choose **Enable offline access**, or confirm **Save offline copy** from a lesson or an eligible file. Choose individual published lessons, permitted PDFs, videos, Shorts, or lesson attachments. The site checks publication and file-download permissions before transferring files. Saved PDF links use the browser's PDF support. Offline video and audio play from the local copy.
 

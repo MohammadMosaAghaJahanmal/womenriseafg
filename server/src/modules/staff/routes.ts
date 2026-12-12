@@ -6,7 +6,7 @@ import type { IdentitySession, IdentityStore } from '../../identity/store';
 import { ApiError } from '../../middleware/errors';
 import { validateInput } from '../../middleware/validation';
 import { requireOriginAndJson, requireSecureTransport } from '../auth/request';
-import { loadIdentity, requirePermission, sessionCookie } from '../auth/session';
+import { loadIdentity, requirePermission } from '../auth/session';
 import { CourseError, type CourseInput, type CourseListOptions, type CourseRecord } from '../courses/contract';
 import type { CourseStore } from '../courses/store';
 import { updateCourse } from '../courses/validation';
@@ -91,7 +91,7 @@ export function createStaffRoutes(db: Sequelize, courses: CourseStore, identity:
   const staff = Router();
   const store = createStaffStore(db, courses);
   const secure = requireSecureTransport(options.production);
-  const session = loadIdentity(identity, sessionCookie(options.production).name);
+  const session = loadIdentity(identity, options.production);
   const write = requireOriginAndJson(options.origins);
   const routeId = validateInput('params', Joi.object({ id }));
   const pageQuery = validateInput('query', Joi.object(paging));

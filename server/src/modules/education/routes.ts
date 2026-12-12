@@ -5,7 +5,7 @@ import type { IdentitySession, IdentityStore } from '../../identity/store';
 import { ApiError } from '../../middleware/errors';
 import { validateInput } from '../../middleware/validation';
 import { requireOriginAndJson, requireSecureTransport } from '../auth/request';
-import { loadIdentity, requirePermission, sessionCookie } from '../auth/session';
+import { loadIdentity, requirePermission } from '../auth/session';
 import {
   EducationError, educationManagePermission, educationPublishPermission,
   type EducationInput, type EducationKind, type EducationStatus,
@@ -62,7 +62,7 @@ export function createEducationRoutes(store: EducationStore, identity: IdentityS
   }
 
   router.get('/education/:kind', validateInput('params', kindParams), validateInput('query', publicListQuery), listEntries(true));
-  admin.use(secure, loadIdentity(identity, sessionCookie(options.production).name),
+  admin.use(secure, loadIdentity(identity, options.production),
     requirePermission(administrationPermission), requirePermission(educationManagePermission));
   admin.get('/summary', async (_request, response) => {
     response.json({ items: await store.summary() });

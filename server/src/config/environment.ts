@@ -2,6 +2,7 @@ import path from 'node:path';
 import { isIP } from 'node:net';
 import dotenv from 'dotenv';
 import Joi from 'joi';
+import type { AccountTransport } from '../modules/auth/request';
 
 export const projectRoot = path.resolve(__dirname, '../../..');
 export const clientBuild = path.join(projectRoot, 'client', 'dist');
@@ -19,6 +20,7 @@ interface Environment {
   STORAGE_ROOT: string;
   MEDIA_MAX_UPLOAD_BYTES: number;
   SHORT_MAX_SECONDS: number;
+  AUTH_REQUIRE_HTTPS: boolean;
   AUTH_PUBLIC_ORIGIN?: string;
   AUTH_TRUSTED_PROXY_IPS: string;
 }
@@ -40,6 +42,7 @@ const schema = Joi.object<Environment>({
   STORAGE_ROOT: Joi.string().trim().min(1).default('storage'),
   MEDIA_MAX_UPLOAD_BYTES: Joi.number().integer().min(1024).max(2147483647).default(134217728),
   SHORT_MAX_SECONDS: Joi.number().integer().min(1).max(600).default(90),
+  AUTH_REQUIRE_HTTPS: Joi.boolean().default(true),
   AUTH_PUBLIC_ORIGIN: Joi.string().trim().empty(''),
   AUTH_TRUSTED_PROXY_IPS: Joi.string().trim().allow('').default(''),
 });
@@ -77,7 +80,11 @@ export function readSettings(env: NodeJS.ProcessEnv) {
     throw new Error('Invalid environment settings: STORAGE_ROOT overlaps a project source directory');
   }
   const production = value.NODE_ENV === 'production';
-  const origin = readAuthOrigin(value.AUTH_PUBLIC_ORIGIN, production);
+  const origin = readAuthOrigin(value.AUTH_PUBLIC_ORIGIN, production && value.AUTH_REQUIRE_HTTPS);
+  let transport: AccountTransport = 'verified-https';
+  if (production && !value.AUTH_REQUIRE_HTTPS && origin) {
+    transport = origin.startsWith('http://') ? 'http' : 'edge-https';
+  }
   const trustedProxies = value.AUTH_TRUSTED_PROXY_IPS
     ? value.AUTH_TRUSTED_PROXY_IPS.split(',').map(address => address.trim())
     : [];
@@ -95,7 +102,7 @@ export function readSettings(env: NodeJS.ProcessEnv) {
     storageRoot,
     mediaMaxUploadBytes: value.MEDIA_MAX_UPLOAD_BYTES,
     shortMaxSeconds: value.SHORT_MAX_SECONDS,
-    auth: { origins, trustedProxies },
+    auth: { origins, trustedProxies, transport },
     database: {
       host: value.DB_HOST,
       port: value.DB_PORT,

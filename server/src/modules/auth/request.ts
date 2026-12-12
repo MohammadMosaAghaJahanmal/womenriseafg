@@ -1,9 +1,16 @@
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
 import { ApiError } from '../../middleware/errors';
+
+export type AccountTransport = 'verified-https' | 'edge-https' | 'http';
+
+export function accountTransport(request: Request): AccountTransport {
+  const transport: unknown = request.app.locals.accountTransport;
+  return transport === 'edge-https' || transport === 'http' ? transport : 'verified-https';
+}
 
 export function requireSecureTransport(production: boolean): RequestHandler {
   return (request, _response, next) => {
-    if (production && !request.secure) {
+    if (production && accountTransport(request) === 'verified-https' && !request.secure) {
       return next(new ApiError(400, 'HTTPS_REQUIRED', 'A secure HTTPS connection is required.'));
     }
     next();

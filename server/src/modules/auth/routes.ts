@@ -28,10 +28,9 @@ function invalidCredentials() {
 
 export function createAuthRoutes(store: IdentityStore, options: RouteOptions): Router {
   const router = Router();
-  const cookie = sessionCookie(options.production);
   const secure = requireSecureTransport(options.production);
   const writeAllowed = requireOriginAndJson(options.origins);
-  const session = loadIdentity(store, cookie.name);
+  const session = loadIdentity(store, options.production);
   const noBodyFields = validateInput('body', Joi.object({}).required());
   const credentialsLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -41,7 +40,8 @@ export function createAuthRoutes(store: IdentityStore, options: RouteOptions): R
     handler: (_request, _response, next) => next(new ApiError(429, 'RATE_LIMITED', 'Too many requests. Try again later.')),
   });
 
-  function sendSession(response: Response, account: IdentityAccount, token: string, status: number, adminScope: boolean) {
+  function sendSession(response: Response, account: IdentityAccount, token: string, status: number, adminScope: boolean,
+    cookie: ReturnType<typeof sessionCookie>) {
     // The browser stores a session cookie while the server independently enforces a fixed expiry.
     response.cookie(cookie.name, token, cookie.options).status(status).json({ user: publicAccount(account, adminScope) });
   }
@@ -59,13 +59,14 @@ export function createAuthRoutes(store: IdentityStore, options: RouteOptions): R
         if (admin) audit(response, 'admin_sign_in', 'denied');
         throw invalidCredentials();
       }
-      const { token, tokenHash, expiresAt } = newSession(admin);
+      const cookie = sessionCookie(request, options.production);
+      const { token, tokenHash, expiresAt } = newSession(admin, cookie.name);
       try {
         const account = await store.createSession(record.id, {
           tokenHash, expiresAt, replaceTokenHash: requestTokenHash(request, cookie.name),
         }, record.passwordHash, admin);
         if (admin) audit(response, 'admin_sign_in', 'success', account.id);
-        sendSession(response, account, token, 200, admin);
+        sendSession(response, account, token, 200, admin, cookie);
       } catch (error) {
         if (error instanceof SessionPrincipalChangedError) {
           if (admin) audit(response, 'admin_sign_in', 'denied');
@@ -83,12 +84,13 @@ export function createAuthRoutes(store: IdentityStore, options: RouteOptions): R
   router.post('/auth/register', secure, writeAllowed, credentialsLimiter, validateInput('body', registerInput), async (request, response) => {
     const { username, password } = response.locals.validated.body as Credentials;
     const passwordHash = await hashPassword(password);
-    const { token, tokenHash, expiresAt } = newSession(false);
+    const cookie = sessionCookie(request, options.production);
+    const { token, tokenHash, expiresAt } = newSession(false, cookie.name);
     try {
       const account = await store.createStudent(username, passwordHash, {
         tokenHash, expiresAt, replaceTokenHash: requestTokenHash(request, cookie.name),
       });
-      sendSession(response, account, token, 201, false);
+      sendSession(response, account, token, 201, false, cookie);
     } catch (error) {
       if (error instanceof DuplicateLoginError) {
         throw new ApiError(409, 'USERNAME_TAKEN', 'Choose another username.');
@@ -99,6 +101,7 @@ export function createAuthRoutes(store: IdentityStore, options: RouteOptions): R
   router.post('/auth/login', secure, writeAllowed, credentialsLimiter, validateInput('body', loginInput), login(false));
   router.post('/auth/admin-login', secure, writeAllowed, credentialsLimiter, validateInput('body', loginInput), login(true));
   router.post('/auth/logout', secure, writeAllowed, noBodyFields, async (request, response) => {
+    const cookie = sessionCookie(request, options.production);
     // Expire the browser's credential even if server-side revocation fails.
     response.clearCookie(cookie.name, cookie.options);
     const tokenHash = requestTokenHash(request, cookie.name);
