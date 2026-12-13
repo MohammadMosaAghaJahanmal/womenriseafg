@@ -40,7 +40,7 @@ function precompressedFiles(): Plugin {
 async function offlineFiles(buildManifest: string) {
   const manifest = JSON.parse(await readFile(buildManifest, 'utf8')) as Manifest;
   const files = new Set(['index.html', 'offline.html', 'offline-fallback.css', 'offline-fallback.js', 'favicon.svg',
-    'icons/app-192.png', 'icons/app-512.png', 'icons/app-maskable.png']);
+    'icons/womenriseafg-mark.webp', 'icons/app-192.png', 'icons/app-512.png', 'icons/app-maskable.png']);
   const checked = new Set<string>();
 
   function addStaticDependencies(key: string) {
@@ -97,7 +97,7 @@ export default defineConfig(({ mode }) => {
       },
       injectManifest: {
         globPatterns: ['index.html', 'offline.html', 'offline-fallback.{css,js}', 'favicon.svg',
-          'icons/app-*.png', 'assets/*.{css,js,mjs,woff2}'],
+          'icons/womenriseafg-mark.webp', 'icons/app-*.png', 'assets/*.{css,js,mjs,woff2}'],
         manifestTransforms: [async entries => {
           const files = await offlineFiles(buildManifest);
           const manifest = entries.filter(entry => files.has(entry.url));

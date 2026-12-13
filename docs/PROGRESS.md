@@ -888,3 +888,9 @@ Added a GitHub Actions workflow for pull requests to `main`, pushes to `main`, a
 `actionlint .github/workflows/ci-cpanel.yml`, `npm run typecheck`, the focused account-transport regression and `git diff --check` passed locally. The type check caught two missing timestamp fields in the account-transport test mock. The fixture now supplies both fields. [Hosted workflow runs](https://github.com/MohammadMosaAghaJahanmal/womenriseafg/actions/workflows/ci-cpanel.yml)
 
 The first GitHub pull request run passed lint, type checks and all 46 tests with zero skips. It verified the ZIP checksum, ran `npm ci --omit=dev` and `npm run db:migrate` from the extracted bundle, and confirmed readiness, the homepage, the service worker and the guest session through `app.js`. Publication of the artifact begins with a successful `main` run after merge. [First verified run](https://github.com/MohammadMosaAghaJahanmal/womenriseafg/actions/runs/49006197439)
+
+### Website logo
+
+Compared the owner-supplied PNG and SVG at the same size in Chrome. The PNG has smoother outlines and gradients than the traced SVG. Exported its illustrated emblem without the embedded lettering as a 5,968-byte WebP for the site, and as PNGs for installed app icons. Drew a small book-and-sun SVG for browser tabs. The site keeps its existing readable wordmark and honors a published administrator-selected logo. An unavailable custom logo falls back to the bundled mark.
+
+`npm run build`, focused ESLint and `git diff --check` passed. A local Chrome check exercised the Vite and production entry points, responsive branding at 320, 390 and 1,280 pixels in all three languages and both themes, the administrator branding preview and override, icon dimensions, and the bundled mark in a cold offline session. The original artwork remains in the owner's workspace. This update has no database migration. Production activation follows the cPanel release process.

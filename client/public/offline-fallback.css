@@ -17,6 +17,7 @@ main {
   padding: clamp(1rem, 5vw, 2rem);
 }
 h1 { line-height: 1.4; margin-block: .5rem; }
+.offline-logo { border-radius: .65rem; }
 p { margin-block: .5rem 1rem; }
 a {
   display: inline-block;

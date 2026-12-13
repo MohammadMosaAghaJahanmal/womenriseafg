@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, BookOpen, GripVertical, Plus, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, GripVertical, Plus, X } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, InputField, SelectField } from '../../../components/ui/Primitives';
@@ -7,6 +7,7 @@ import type { Theme } from '../../../preferences';
 import { TextArea } from '../../courses/admin/EditorFields';
 import { fileUrl } from '../../courses/student/api';
 import { QuizPicker } from '../../quizzes/AdminFields';
+import { BrandLogo } from '../Branding';
 import {
   searchBrandingImages, searchPublishedChoices, type Announcement, type AnnouncementTranslation, type Branding,
   type HomepageSection, type SectionKey, type SelectedChoice,
@@ -98,9 +99,8 @@ export function SectionFields({ values, change, disabled }: {
   </div>;
 }
 
-function BrandImage({ value, favicon = false }: { value: string | null; favicon?: boolean }) {
+function FaviconImage({ value }: { value: string | null }) {
   const [unavailable, setUnavailable] = useState(false);
-  if (!favicon && (!value || unavailable)) return <BookOpen size={23} aria-hidden="true" />;
   return <img alt="" src={value && !unavailable ? fileUrl(value) : '/favicon.svg'} onError={() => setUnavailable(true)} />;
 }
 
@@ -110,7 +110,7 @@ function BrandingImageField({ asset, value, change }: {
   const { t } = useTranslation(ns);
   const favicon = asset === 'favicon';
   return <div className="homepage-admin-image-field" role="group" aria-label={t(asset)}>
-    <span className="homepage-admin-image"><BrandImage key={value} value={value} favicon={favicon} /></span>
+    <span className="homepage-admin-image">{favicon ? <FaviconImage key={value} value={value} /> : <BrandLogo id={value} />}</span>
     <div className="homepage-admin-stack">
       <strong>{t(asset)}</strong>
       {!value && <small>{t('defaultImage')}</small>}
@@ -142,7 +142,7 @@ export function BrandingFields({ value, change }: { value: Branding; change: (va
     <section className="homepage-admin-brand-preview" aria-label={t('previewTitle')}>
       <h2>{t('previewTitle')}</h2>
       <div className="homepage-admin-brand-lockup">
-        <span className="homepage-admin-image"><BrandImage key={value.logoId} value={value.logoId} /></span>
+        <span className="homepage-admin-image"><BrandLogo id={value.logoId} /></span>
         <div>
           <strong dir="auto">{value.name.trim() || 'womenriseafg'}</strong>
           {!!preview?.slogan && <p dir="auto" lang={preview.locale}>{preview.slogan}</p>}
