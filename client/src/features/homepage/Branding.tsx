@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { BookOpenText } from 'lucide-react';
 import { usePreferences } from '../../preferences';
 import { fileUrl } from '../courses/student/api';
 import { useOnlineStatus } from '../offline/online';
@@ -7,6 +6,7 @@ import { loadBranding, type Branding } from './api';
 import './branding.css';
 
 const defaultFavicon = '/favicon.svg';
+const defaultLogo = '/icons/womenriseafg-mark.webp';
 const defaultBranding: Branding = { name: 'womenriseafg', logoId: null, faviconId: null, translations: [] };
 const BrandingContext = createContext<{ branding: Branding; refresh: () => void }>({
   branding: defaultBranding, refresh: () => undefined,
@@ -46,8 +46,12 @@ export function useBranding() {
 
 export function BrandLogo({ id }: { id: string | null }) {
   const online = useOnlineStatus();
-  return online && id ? <img src={fileUrl(id)} className="site-brand-image" alt="" width="38" height="38" decoding="async" />
-    : <BookOpenText size={23} strokeWidth={1.8} aria-hidden="true" />;
+  const src = online && id ? fileUrl(id) : defaultLogo;
+  return <img key={src} src={src} className="site-brand-image" alt="" width="38" height="38" decoding="async"
+    onError={event => {
+      const image = event.currentTarget;
+      if (image.getAttribute('src') !== defaultLogo) image.src = defaultLogo;
+    }} />;
 }
 
 export function brandCopy(branding: Branding, locale: string, field: 'slogan' | 'mission') {
